@@ -6,6 +6,7 @@ import ipaddress
 import json
 import os
 import re
+import secrets
 import subprocess
 import sys
 import tempfile
@@ -13,7 +14,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from smoke_pi_git_package import commands, health, setup_report
-from smoke_pi_models import run_litellm_in_agent, validate_litellm_inputs
+from smoke_pi_models import RpcSession, assistant_text, run_litellm_in_agent, validate_litellm_inputs
 from smoke_pi_package import check_tui, rollback_theme, run_pi, snapshot
 
 
@@ -29,6 +30,26 @@ def git(args: list[str], cwd: Path, env: dict[str, str]) -> str:
     return result.stdout.strip()
 
 
+def run_native_hosted_in_agent(workspace: Path, env: dict[str, str], provider: str, model: str) -> None:
+    rpc = RpcSession(workspace, env, offline=False, timeout=90)
+    try:
+        rpc.send({"id": "hosted-model", "type": "set_model", "provider": provider, "modelId": model})
+        expected = f"PIFY_CLOUD_READY_{secrets.token_hex(8)}"
+        events = rpc.send({"id": "hosted-prompt", "type": "prompt",
+                           "message": f"Reply with exactly {expected}."}, settled=True)
+        if expected not in assistant_text(events):
+            raise AssertionError("Hosted model did not return the one-use validation phrase")
+        health_events = rpc.send({"id": "health", "type": "prompt", "message": "/pify-health"}, notification=True)
+        notices = [item for item in health_events if item.get("type") == "extension_ui_request" and item.get("method") == "notify"]
+        if len(notices) != 1:
+            raise AssertionError("Pify health was unavailable after the model response")
+        health = json.loads(notices[0]["message"])
+        if health["install"]["status"] != "installed" or health["compatibility"]["status"] != "verified":
+            raise AssertionError("Pify health did not recognize the isolated package")
+    finally:
+        rpc.close()
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("commit", help="full lowercase commit already reachable from public GitHub")
@@ -37,6 +58,8 @@ def main() -> None:
                       help="prompt privately and test a hosted chat model in the installed Git package")
     live.add_argument("--live-local", action="store_true",
                       help="prompt privately and test a loopback local model in the installed Git package")
+    live.add_argument("--live-native-hosted", nargs=2, metavar=("PROVIDER", "MODEL_ID"),
+                      help="test one hosted Pi model using a credential from the environment")
     args = parser.parse_args()
     if not re.fullmatch(r"[a-f0-9]{40}", args.commit):
         parser.error("commit must be a full lowercase Git hash")
@@ -48,6 +71,11 @@ def main() -> None:
     pi_version = version_check.stdout.strip()
     if version_check.returncode != 0 or pi_version != "1.6.0":
         parser.error(f"Official Pi 1.6.0 is required on PATH; found {pi_version or 'unknown'}")
+    if args.live_native_hosted:
+        provider, model = args.live_native_hosted
+        if not re.fullmatch(r"[a-z0-9-]{1,64}", provider) or \
+           not re.fullmatch(r"[A-Za-z0-9._/-]{1,150}", model):
+            parser.error("Enter one exact hosted provider and model ID")
     live_model = None
     if args.live_litellm or args.live_local:
         if not sys.stdin.isatty():
@@ -166,9 +194,12 @@ def main() -> None:
         if setup_report(workspace, env, f"verify-git {args.commit} {review_code}")["status"] != "verified" or \
            health(workspace, env)["install"]["status"] != "installed":
             raise AssertionError("GitHub pin failed ordinary-session verification or health")
-        if live_model:
+        if live_model or args.live_native_hosted:
             try:
-                run_litellm_in_agent(agent, workspace, env, *live_model)
+                if args.live_native_hosted:
+                    run_native_hosted_in_agent(workspace, env, *args.live_native_hosted)
+                else:
+                    run_litellm_in_agent(agent, workspace, env, *live_model)
             except Exception as error:
                 raise AssertionError(f"Integrated model validation failed ({type(error).__name__}); details redacted") from None
             if (agent / "models.json").read_bytes() != user_state[2] or \
@@ -234,9 +265,10 @@ def main() -> None:
         if fresh_checkout.exists() or json.loads(fresh_settings_file.read_text())["packages"] != [] or \
            "pify-health" in commands(fresh_workspace, fresh_env) or fresh_note.read_text() != "Fresh project note\n":
             raise AssertionError("Fresh GitHub removal left Pify installed or changed the project note")
-    if live_model:
-        print(json.dumps({"status": "passed", "gateway": "litellm" if args.live_litellm else "local",
-                          "protocol": "openai-completions",
+    if live_model or args.live_native_hosted:
+        print(json.dumps({"status": "passed", "gateway": "hosted" if args.live_native_hosted else
+                          ("litellm" if args.live_litellm else "local"),
+                          "protocol": "pi-native" if args.live_native_hosted else "openai-completions",
                           "gitCommit": args.commit, "piVersion": pi_version, "platform": os.uname().sysname,
                           "journey": "fresh-and-existing-git"}, sort_keys=True))
     else:

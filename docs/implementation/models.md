@@ -75,11 +75,22 @@ python3 scripts/smoke_pi_live_github.py "$PIFY_REVIEWED_COMMIT" --live-litellm
 
 The commit above passed the [public-GitHub source smoke](https://github.com/fnayou/pify/actions/runs/46220704874) under Pi 1.6.0 on macOS and Linux. Use Pi 1.6.0 on `PATH`. The command checks Pi's version before asking for a secret, then prompts in a terminal for the LiteLLM `/v1` base URL, model alias, and virtual key; all three inputs are hidden. It rejects a noninteractive terminal and non-HTTPS remote URL. In the existing-user fixture it adds a temporary model entry with an environment-variable key reference, selects the model through Pi RPC, checks a one-use reply and `/pify-health`, restores the prior `models.json` bytes, then completes TUI startup and native removal. Its JSON result contains only status, gateway, protocol, Git commit, Pi version, platform, and journey. Do not paste a key into the command, repository, or issue tracker.
 
-The loopback LiteLLM-compatible fixture passed the public-GitHub source journey on macOS with Pi 1.6.0 and commit `6b51a1131d1a6b409815ea3008a12263735bfa49`. Reproduce it without a real key using `python3 scripts/smoke_pi_live_github_litellm_fixture.py 6b51a1131d1a6b409815ea3008a12263735bfa49`; this uses only temporary Pi state. The [latest Pi 1.6.0 public-source run](https://github.com/fnayou/pify/actions/runs/46220704874) passed on macOS and Linux against that commit, but it did not call a hosted provider. The owner-confirmed remote hosted routes on [macOS](https://github.com/fnayou/pify/issues/81#issuecomment-6809922371) and [Linux](https://github.com/fnayou/pify/issues/81#issuecomment-6828602166) used the older Pi 1.5.2 source. No real hosted result for the newly tested source has been recorded.
+The loopback LiteLLM-compatible fixture passed the public-GitHub source journey on macOS with Pi 1.6.0 and commit `6b51a1131d1a6b409815ea3008a12263735bfa49`. Reproduce it without a real key using `python3 scripts/smoke_pi_live_github_litellm_fixture.py 6b51a1131d1a6b409815ea3008a12263735bfa49`; this uses only temporary Pi state. The [latest Pi 1.6.0 public-source run](https://github.com/fnayou/pify/actions/runs/46220704874) passed on macOS and Linux against that commit, but it did not call a hosted provider. The owner-confirmed remote LiteLLM routes on [macOS](https://github.com/fnayou/pify/issues/81#issuecomment-6809922371) and [Linux](https://github.com/fnayou/pify/issues/81#issuecomment-6828602166) used the older Pi 1.5.2 source. The current source's real hosted result used Pi's native provider path below.
+
+### Native Pi hosted route in the reviewed Git journey
+
+With an approved hosted provider credential already in the process environment, the same script can select one native Pi model in a disposable agent:
+
+```sh
+PIFY_REVIEWED_COMMIT=6b51a1131d1a6b409815ea3008a12263735bfa49
+python3 scripts/smoke_pi_live_github.py "$PIFY_REVIEWED_COMMIT" --live-native-hosted '<PROVIDER>' '<MODEL_ID>'
+```
+
+Use official Pi 1.6.0 on `PATH`. Keep the provider credential outside the repository and command line, and confirm the selected route reaches a hosted model. The check selects the exact model through Pi RPC, sends one short prompt with a one-use token, checks `/pify-health` and the reviewed pin, then completes fresh and existing agent removal. Its result omits the provider, model ID, credential, endpoint, and response text. An [owner-authorized check](https://github.com/fnayou/pify/issues/81#issuecomment-7272447956) passed with one real hosted route on macOS and in a pinned, disposable Linux Docker container. This proves those exact routes and platforms, not every provider or a native Linux host.
 
 ### Private Linux hosted check in Docker
 
-An owner can run this from the repository root on a host with Docker. It uses the reviewed Pi 1.6.0 source in a disposable Linux container. Only the repository's `scripts/` directory is mounted, read-only. The container has a read-only root and temporary home, npm prefix, cache, Pi agents, and workspaces. It does not mount the host's Pi directory, credentials, or Docker socket. The `/tmp` mount needs `exec` so the temporary Pi binary can run. This updated Docker command has not yet been exercised under Pi 1.6.0; the earlier container layout passed under Pi 1.5.2.
+An owner can run this from the repository root on a host with Docker. It uses the reviewed Pi 1.6.0 source in a disposable Linux container. Only the repository's `scripts/` directory is mounted, read-only. The container has a read-only root and temporary home, npm prefix, cache, Pi agents, and workspaces. It does not mount the host's Pi directory, credentials, or Docker socket. The `/tmp` mount needs `exec` so the temporary Pi binary can run. This LiteLLM command has not yet been exercised under Pi 1.6.0; the same container layout passed for the native hosted route above.
 
 ```sh
 docker run --rm -it --read-only \
