@@ -30,8 +30,9 @@ def git(args: list[str], cwd: Path, env: dict[str, str]) -> str:
     return result.stdout.strip()
 
 
-def run_native_hosted_in_agent(workspace: Path, env: dict[str, str], provider: str, model: str) -> None:
-    rpc = RpcSession(workspace, env, offline=False, timeout=90)
+def run_native_hosted_in_agent(workspace: Path, env: dict[str, str], provider: str, model: str,
+                               timeout: int = 90) -> None:
+    rpc = RpcSession(workspace, env, offline=False, timeout=timeout)
     try:
         rpc.send({"id": "hosted-model", "type": "set_model", "provider": provider, "modelId": model})
         expected = f"PIFY_CLOUD_READY_{secrets.token_hex(8)}"
@@ -60,7 +61,11 @@ def main() -> None:
                       help="prompt privately and test a loopback local model in the installed Git package")
     live.add_argument("--live-native-hosted", nargs=2, metavar=("PROVIDER", "MODEL_ID"),
                       help="test one hosted Pi model using a credential from the environment")
+    parser.add_argument("--live-model-timeout", type=int, default=90, metavar="SECONDS",
+                        help="RPC timeout for optional live-model checks (default: 90)")
     args = parser.parse_args()
+    if not 1 <= args.live_model_timeout <= 600:
+        parser.error("live-model timeout must be between 1 and 600 seconds")
     if not re.fullmatch(r"[a-f0-9]{40}", args.commit):
         parser.error("commit must be a full lowercase Git hash")
     try:
@@ -197,9 +202,11 @@ def main() -> None:
         if live_model or args.live_native_hosted:
             try:
                 if args.live_native_hosted:
-                    run_native_hosted_in_agent(workspace, env, *args.live_native_hosted)
+                    run_native_hosted_in_agent(workspace, env, *args.live_native_hosted,
+                                               timeout=args.live_model_timeout)
                 else:
-                    run_litellm_in_agent(agent, workspace, env, *live_model)
+                    run_litellm_in_agent(agent, workspace, env, *live_model,
+                                         timeout=args.live_model_timeout)
             except Exception as error:
                 raise AssertionError(f"Integrated model validation failed ({type(error).__name__}); details redacted") from None
             if (agent / "models.json").read_bytes() != user_state[2] or \
