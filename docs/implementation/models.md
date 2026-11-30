@@ -86,7 +86,7 @@ PIFY_REVIEWED_COMMIT=6b51a1131d1a6b409815ea3008a12263735bfa49
 python3 scripts/smoke_pi_live_github.py "$PIFY_REVIEWED_COMMIT" --live-native-hosted '<PROVIDER>' '<MODEL_ID>'
 ```
 
-Use official Pi 1.6.0 on `PATH`. Keep the provider credential outside the repository and command line, and confirm the selected route reaches a hosted model. The check selects the exact model through Pi RPC, sends one short prompt with a one-use token, checks `/pify-health` and the reviewed pin, then completes fresh and existing agent removal. Its result omits the provider, model ID, credential, endpoint, and response text. An [owner-authorized check](https://github.com/fnayou/pify/issues/81#issuecomment-7272447956) passed with one real hosted route on macOS and in a pinned, disposable Linux Docker container. This proves those exact routes and platforms, not every provider or a native Linux host.
+Use official Pi 1.6.0 on `PATH`. Keep the provider credential outside the repository and command line, and confirm the selected route reaches a hosted model. The check selects the exact model through Pi RPC, sends one short prompt with a one-use token, checks `/pify-health` and the reviewed pin, then completes fresh and existing agent removal. Its result omits the provider, model ID, credential, endpoint, and response text. An [owner-authorized check](https://github.com/fnayou/pify/issues/81#issuecomment-7272447956) passed with one real hosted route on macOS and in a pinned Linux Docker container. A [native Debian 13 check](https://github.com/fnayou/pify/issues/81#issuecomment-7273285315) passed the same journey directly on the host. These results establish one route on those platforms, not every provider.
 
 ### Private Linux hosted check in Docker
 
