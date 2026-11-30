@@ -162,7 +162,7 @@ def validate_litellm_inputs(base_url: str, model: str, key: str) -> None:
 
 
 def run_litellm_in_agent(agent: Path, workspace: Path, env: dict[str, str],
-                         base_url: str, model: str, key: str) -> None:
+                         base_url: str, model: str, key: str, *, timeout: int = 90) -> None:
     validate_litellm_inputs(base_url, model, key)
     models_file = agent / "models.json"
     previous = models_file.read_bytes() if models_file.exists() else None
@@ -177,7 +177,7 @@ def run_litellm_in_agent(agent: Path, workspace: Path, env: dict[str, str],
         models_file.chmod(0o600)
         model_env = {**env, "PIFY_LITELLM_API_KEY": key, "TERM": "xterm-256color"}
         model_env.pop("PI_OFFLINE", None)
-        rpc = RpcSession(workspace, model_env, offline=False, timeout=90)
+        rpc = RpcSession(workspace, model_env, offline=False, timeout=timeout)
         try:
             rpc.send({"id": "cloud-model", "type": "set_model", "provider": "pify-litellm-validation", "modelId": model})
             expected = f"PIFY_CLOUD_READY_{secrets.token_hex(8)}"
